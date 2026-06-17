@@ -1,0 +1,23 @@
+# Dependencies
+/node_modules
+
+# Next.js build output
+/.next
+/out
+
+# Local environment files
+.env
+.env.local
+.env.*.local
+
+# Logs and operating system files
+npm-debug.log*
+.DS_Store
+*.tsbuildinfo
+
+# Generated Prisma client
+/generated/prisma
+
+# Locally uploaded admin preview videos
+/public/uploads/*
+!/public/uploads/.gitkeep

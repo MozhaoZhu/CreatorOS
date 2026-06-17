@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  ADMIN
+}
+
+enum ClassLevel {
+  BEGINNER
+  IMPROVER
+  INTERMEDIATE
+  OPEN
+}
+
+enum ClassStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  CANCELLED
+  ATTENDED
+  NO_SHOW
+}
+
+enum PassStatus {
+  ACTIVE
+  USED
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentType {
+  SINGLE_CLASS
+  CLASS_PASS
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  role      UserRole @default(STUDENT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student Student?
+}
+
+model Student {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  phone       String?
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+  passes   Pass[]
+  payments Payment[]
+}
+
+model ClassSession {
+  id          String      @id @default(cuid())
+  title       String
+  description String      @db.Text
+  level       ClassLevel
+  instructor  String
+  location    String
+  previewVideoUrl String?
+  audioPreviewUrl  String?
+  startsAt    DateTime
+  endsAt      DateTime
+  capacity    Int
+  pricePence  Int
+  status      ClassStatus @default(DRAFT)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  bookings Booking[]
+
+  @@index([status, startsAt])
+}
+
+model Booking {
+  id             String        @id @default(cuid())
+  studentId      String
+  classSessionId String
+  passId         String?
+  status         BookingStatus @default(CONFIRMED)
+  bookedAt       DateTime      @default(now())
+  cancelledAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  student      Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classSession ClassSession @relation(fields: [classSessionId], references: [id], onDelete: Cascade)
+  pass          Pass?        @relation(fields: [passId], references: [id])
+  payment       Payment?
+
+  // A student should never hold two bookings for the same class.
+  @@unique([studentId, classSessionId])
+  @@index([classSessionId, status])
+}
+
+model Pass {
+  id               String     @id @default(cuid())
+  studentId        String
+  name             String
+  initialCredits   Int
+  remainingCredits Int
+  status           PassStatus @default(ACTIVE)
+  purchasedAt      DateTime   @default(now())
+  expiresAt        DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+  payment  Payment?
+
+  @@index([studentId, status, expiresAt])
+}
+
+model Payment {
+  id                      String        @id @default(cuid())
+  studentId               String
+  bookingId               String?       @unique
+  passId                  String?       @unique
+  type                    PaymentType
+  status                  PaymentStatus @default(PENDING)
+  amountPence             Int
+  currency                String        @default("gbp")
+  stripeCheckoutSessionId String?       @unique
+  stripePaymentIntentId   String?       @unique
+  passName                String?
+  passCredits             Int?
+  passExpiresAt           DateTime?
+  paidAt                  DateTime?
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id])
+  pass    Pass?    @relation(fields: [passId], references: [id])
+
+  @@index([studentId, status])
+  @@index([type, status])
+}
